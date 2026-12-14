@@ -18,6 +18,8 @@ class AddressFactory extends Factory
             'address_line' => fake()->address(),
             'city' => fake()->city(),
             'phone' => fake()->phoneNumber(),
+            'latitude' => fake()->latitude(),
+            'longitude' => fake()->longitude(),
         ];
     }
 }

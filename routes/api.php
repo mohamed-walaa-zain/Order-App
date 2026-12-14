@@ -3,8 +3,10 @@
 use App\Http\Controllers\Api\V1\AddressController;
 use App\Http\Controllers\Api\V1\AdminController;
 use App\Http\Controllers\Api\V1\AuthController;
+use App\Http\Controllers\Api\V1\DeliveryTokenController;
 use App\Http\Controllers\Api\V1\MealController;
 use App\Http\Controllers\Api\V1\OrderController;
+use App\Http\Controllers\Api\V1\OrderTrackingController;
 use App\Http\Controllers\Api\V1\OwnerApplicationController;
 use App\Http\Controllers\Api\V1\RestaurantController;
 use Illuminate\Support\Facades\Route;
@@ -44,6 +46,18 @@ Route::prefix('v1')->group(function () {
             AuthController::class,
             'logout',
         ]);
+
+        Route::post('/delivery-tokens', DeliveryTokenController::class)
+            ->middleware('throttle:5,1');
+
+        Route::get('/orders/{order}/tracking', [OrderTrackingController::class, 'show'])
+            ->middleware('throttle:order-tracking');
+
+        Route::get('/orders/{order}/tracking/history', [OrderTrackingController::class, 'history'])
+            ->middleware('throttle:order-tracking');
+
+        Route::post('/orders/{order}/location', [OrderTrackingController::class, 'store'])
+            ->middleware('throttle:delivery-location-updates');
 
         Route::post('/owner-applications', [
             OwnerApplicationController::class,

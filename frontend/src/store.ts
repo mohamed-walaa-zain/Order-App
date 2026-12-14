@@ -28,21 +28,22 @@ interface AppState {
   sessionLoading: boolean
 }
 
-type Action = { type: "LOGIN" user: User } | {
+type Action = { type: "LOGIN"; user: User } | {
   type: "SESSION_READY"
   user: User | null
 } | { type: "LOGOUT" } | {
   type: "NAVIGATE"
   page: Page
   restaurantId?: string
-} | { type: "CART_ADD" meal: Meal } | { type: "CART_REMOVE" mealId: string } | {
+  orderId?: string
+} | { type: "CART_ADD"; meal: Meal } | { type: "CART_REMOVE"; mealId: string } | {
   type: "CART_SET_QTY"
   mealId: string
   qty: number
-} | { type: "CART_CLEAR" } | { type: "SET_ADDRESS" address: Address } | {
+} | { type: "CART_CLEAR" } | { type: "SET_ADDRESS"; address: Address } | {
   type: "TOAST_ADD"
   toast: Toast
-} | { type: "TOAST_REMOVE" id: string }
+} | { type: "TOAST_REMOVE"; id: string }
 
 function reducer(state: AppState, action: Action): AppState {
   switch (action.type) {
@@ -75,7 +76,11 @@ function reducer(state: AppState, action: Action): AppState {
     case "NAVIGATE":
       return {
         ...state,
-        nav: { page: action.page, restaurantId: action.restaurantId },
+        nav: {
+          page: action.page,
+          restaurantId: action.restaurantId,
+          orderId: action.orderId,
+        },
       }
     case "CART_ADD": {
       const { meal } = action
@@ -146,7 +151,7 @@ interface AppContextValue {
   state: AppState
   login: (user: User) => void
   logout: () => void
-  navigate: (page: Page, restaurantId?: string) => void
+  navigate: (page: Page, restaurantId?: string, orderId?: string) => void
   addToCart: (meal: Meal) => void
   removeFromCart: (mealId: string) => void
   setCartQty: (mealId: string, qty: number) => void
@@ -190,8 +195,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
     dispatch({ type: "LOGOUT" })
   }, [])
   const navigate = useCallback(
-    (page: Page, restaurantId?: string) =>
-      dispatch({ type: "NAVIGATE", page, restaurantId }),
+    (page: Page, restaurantId?: string, orderId?: string) =>
+      dispatch({ type: "NAVIGATE", page, restaurantId, orderId }),
     [],
   )
   const addToCart = useCallback(

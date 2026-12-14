@@ -7,6 +7,7 @@ use App\Http\Requests\StoreOrderRequest;
 use App\Http\Resources\OrderResource;
 use App\Models\Order;
 use App\Services\OrderService;
+use App\Services\SmsNotifier;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 
@@ -67,7 +68,7 @@ class OrderController extends Controller
         );
     }
 
-    public function update(Request $request, Order $order)
+    public function update(Request $request, Order $order, SmsNotifier $smsNotifier)
     {
         $validated = $request->validate([
             'status' => ['required', 'in:pending,preparing,on_the_way,delivered,cancelled'],
@@ -77,7 +78,15 @@ class OrderController extends Controller
 
         $order->update($validated);
 
-        return new OrderResource($order->fresh());
+        if (in_array($order->status, ['on_the_way', 'delivered'], true)) {
+            $message = $order->status === 'on_the_way'
+                ? "Your order #{$order->id} is on the way."
+                : "Your order #{$order->id} has been delivered.";
+
+            $smsNotifier->send($order->address?->phone ?? '', $message);
+        }
+
+        return new OrderResource($order->fresh()->load('restaurant', 'address', 'items.meal'));
     }
 
     public function destroy(Order $order)

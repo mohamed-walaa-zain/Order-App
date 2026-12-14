@@ -9,7 +9,7 @@ import {
 } from "../mockData"
 import AddressCard from "../components/AddressCard"
 
-const EMPTY_FORM = { label: "Home", street: "", city: "", phone: "" }
+const EMPTY_FORM = { label: "Home", street: "", city: "", phone: "", latitude: null as number | null, longitude: null as number | null }
 
 export default function AddressesPage() {
   const { toast } = useApp()
@@ -32,7 +32,7 @@ export default function AddressesPage() {
     setShowForm(true)
   }
   const openEdit = (a: Address) => {
-    setForm({ label: a.label, street: a.street, city: a.city, phone: a.phone })
+    setForm({ label: a.label, street: a.street, city: a.city, phone: a.phone, latitude: a.latitude ?? null, longitude: a.longitude ?? null })
     setEditId(a.id)
     setShowForm(true)
   }
@@ -63,6 +63,21 @@ export default function AddressesPage() {
         "error",
       )
     }
+  }
+
+  const useCurrentLocation = () => {
+    if (!navigator.geolocation) {
+      toast("Location is not available in this browser", "error")
+      return
+    }
+    navigator.geolocation.getCurrentPosition(
+      ({ coords }) => {
+        setForm((current) => ({ ...current, latitude: coords.latitude, longitude: coords.longitude }))
+        toast("Delivery pin added", "success")
+      },
+      () => toast("Location permission was not granted", "error"),
+      { enableHighAccuracy: true, timeout: 10000 },
+    )
   }
 
   const handleDelete = async (id: string) => {
@@ -205,6 +220,9 @@ export default function AddressesPage() {
               }
               style={inputStyle}
             />
+            <button className="secondary-button location-button" onClick={useCurrentLocation}>
+              ◎ {form.latitude == null ? "Add precise delivery pin" : "Delivery pin added — update location"}
+            </button>
             <div style={{ display: "flex", gap: 10 }}>
               <button
                 onClick={closeForm}

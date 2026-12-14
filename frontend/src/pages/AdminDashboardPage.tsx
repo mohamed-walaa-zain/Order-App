@@ -1,27 +1,31 @@
 import { useCallback, useEffect, useState } from "react"
 import {
   apiGetAdminOverview,
+  apiGetOrders,
   apiGetOwnerApplications,
   apiReviewOwnerApplication,
 } from "../mockData"
-import { AdminStats, OwnerApplication } from "../types"
+import { AdminStats, Order, OwnerApplication } from "../types"
 import { useApp } from "../store"
 
 export default function AdminDashboardPage() {
-  const { toast } = useApp()
+  const { navigate, toast } = useApp()
   const [stats, setStats] = useState<AdminStats | null>(null)
   const [applications, setApplications] = useState<OwnerApplication[]>([])
   const [loading, setLoading] = useState(true)
   const [reviewing, setReviewing] = useState<string | null>(null)
+  const [orders, setOrders] = useState<Order[]>([])
 
   const load = useCallback(async () => {
     try {
-      const [overview, pending] = await Promise.all([
+      const [overview, pending, recentOrders] = await Promise.all([
         apiGetAdminOverview(),
         apiGetOwnerApplications(),
+        apiGetOrders(),
       ])
       setStats(overview)
       setApplications(pending)
+      setOrders(recentOrders)
     } catch (error: any) {
       toast(error.message ?? "Could not load admin dashboard", "error")
     } finally {
@@ -135,6 +139,18 @@ export default function AdminDashboardPage() {
                 </article>
               ))
             )}
+          </section>
+          <section className="panel admin-orders-panel">
+            <div className="section-title">
+              <div><span className="eyebrow">Delivery oversight</span><h2>Recent orders</h2></div>
+              <span className="count-badge">{orders.length}</span>
+            </div>
+            {orders.length === 0 ? <p className="admin-order-empty">No orders yet.</p> : orders.map((order) => (
+              <article className="admin-order-row" key={order.id}>
+                <div><strong>#{order.id} · {order.restaurantName}</strong><span>{order.status.replace(/_/g, " ")} · {order.address.city}</span></div>
+                <button className="secondary-button" onClick={() => navigate("order-tracking", undefined, order.id)}>Inspect tracking</button>
+              </article>
+            ))}
           </section>
         </>
       )}

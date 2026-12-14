@@ -22,7 +22,7 @@ const STATUS_LABELS: Record<OrderStatus, string> = {
 }
 
 export default function OrdersPage() {
-  const { toast } = useApp()
+  const { navigate, toast } = useApp()
   const [orders, setOrders] = useState<Order[]>([])
   const [loading, setLoading] = useState(true)
   const [expandedId, setExpandedId] = useState<string | null>(null)
@@ -234,6 +234,14 @@ export default function OrdersPage() {
             {/* Cancelled status tracker */}
             {order.status === "cancelled" && (
               <OrderStatusTracker status={order.status} />
+            )}
+            {["on_the_way", "delivered"].includes(order.status) && (
+              <button
+                className="tracking-button"
+                onClick={() => navigate("order-tracking", undefined, order.id)}
+              >
+                {order.status === "on_the_way" ? "Track live delivery" : "View delivery route"} →
+              </button>
             )}
             {/* Cancel button */}
             {order.status === "pending" && (

@@ -35,7 +35,7 @@ function nextStatus(current: OrderStatus): OrderStatus | null {
 }
 
 export default function OwnerOrdersPage() {
-  const { toast } = useApp()
+  const { navigate, toast } = useApp()
   const [orders, setOrders] = useState<Order[]>([])
   const [loading, setLoading] = useState(true)
   const [expandedId, setExpandedId] = useState<string | null>(null)
@@ -356,6 +356,15 @@ export default function OwnerOrdersPage() {
                         ${order.total.toFixed(2)}
                       </span>
                     </div>
+
+                    {["on_the_way", "delivered"].includes(order.status) && (
+                      <button
+                        className="tracking-button"
+                        onClick={() => navigate("order-tracking", undefined, order.id)}
+                      >
+                        Open delivery tracking →
+                      </button>
+                    )}
 
                     {/* Advance status button */}
                     {next && order.status !== "cancelled" && (

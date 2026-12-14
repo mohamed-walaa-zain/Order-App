@@ -13,6 +13,7 @@ import OwnerMealsPage from "./pages/OwnerMealsPage"
 import OwnerOrdersPage from "./pages/OwnerOrdersPage"
 import PartnerApplicationPage from "./pages/PartnerApplicationPage"
 import AdminDashboardPage from "./pages/AdminDashboardPage"
+import TrackingPage from "./pages/TrackingPage"
 
 function Router() {
   const { state } = useApp()
@@ -50,6 +51,8 @@ function Router() {
       return <AddressesPage />
     case "orders":
       return <OrdersPage />
+    case "order-tracking":
+      return <TrackingPage />
     case "profile":
       return <ProfilePage />
     case "owner-restaurants":

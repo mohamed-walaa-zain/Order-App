@@ -20,6 +20,8 @@ class RestaurantResource extends JsonResource
             'name' => $this->name,
             'address' => $this->address,
             'is_open' => $this->is_open,
+            'latitude' => $this->latitude,
+            'longitude' => $this->longitude,
             'created_at' => $this->created_at->format('Y-m-d H:i:s'),
             'meals' => MealResource::collection(
                 $this->whenLoaded('meals')

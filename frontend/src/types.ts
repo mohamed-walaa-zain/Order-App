@@ -18,6 +18,8 @@ export interface Restaurant {
   cuisine: string
   rating: number
   deliveryTime: string
+  latitude?: number | null
+  longitude?: number | null
 }
 
 export interface Meal {
@@ -43,6 +45,36 @@ export interface Address {
   street: string
   city: string
   phone: string
+  latitude?: number | null
+  longitude?: number | null
+}
+
+export interface DeliveryLocation {
+  id: string
+  latitude: number
+  longitude: number
+  recordedAt: string
+}
+
+export interface OrderTracking {
+  orderId: string
+  status: OrderStatus
+  trackingActive: boolean
+  location: DeliveryLocation | null
+  restaurant: {
+    id: string
+    name: string
+    address: string
+    latitude: number | null
+    longitude: number | null
+  }
+  destination: {
+    label: string
+    addressLine: string
+    city: string
+    latitude: number | null
+    longitude: number | null
+  }
 }
 
 export type OrderStatus = "pending" | "preparing" | "on_the_way" | "delivered" | "cancelled"
@@ -65,11 +97,12 @@ export interface Order {
   createdAt: string
 }
 
-export type Page = "login" | "register" | "browse" | "restaurant" | "cart" | "addresses" | "orders" | "profile" | "owner-restaurants" | "owner-meals" | "owner-orders" | "partner-application" | "admin-dashboard"
+export type Page = "login" | "register" | "browse" | "restaurant" | "cart" | "addresses" | "orders" | "order-tracking" | "profile" | "owner-restaurants" | "owner-meals" | "owner-orders" | "partner-application" | "admin-dashboard"
 
 export interface NavState {
   page: Page
   restaurantId?: string
+  orderId?: string
 }
 
 export interface Toast {

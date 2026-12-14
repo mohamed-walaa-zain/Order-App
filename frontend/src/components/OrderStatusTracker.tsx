@@ -1,6 +1,6 @@
 import { OrderStatus } from "../types"
 
-const STEPS: { key: OrderStatus label: string icon: string }[] = [
+const STEPS: { key: OrderStatus; label: string; icon: string }[] = [
   { key: "pending", label: "Pending", icon: "⏳" },
   { key: "preparing", label: "Preparing", icon: "👨‍🍳" },
   { key: "on_the_way", label: "On the way", icon: "🛵" },

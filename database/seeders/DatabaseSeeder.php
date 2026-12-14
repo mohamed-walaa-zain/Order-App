@@ -32,6 +32,8 @@ class DatabaseSeeder extends Seeder
         ], [
             'address' => '12 Tahrir Street, Cairo',
             'is_open' => true,
+            'latitude' => 30.0444200,
+            'longitude' => 31.2357120,
         ]);
 
         foreach ([

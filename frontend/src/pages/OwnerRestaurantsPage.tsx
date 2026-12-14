@@ -9,7 +9,7 @@ import {
 } from "../mockData"
 import { RestaurantCardSkeleton } from "../components/Skeleton"
 
-const EMPTY_FORM = { name: "", address: "", cuisine: "" }
+const EMPTY_FORM = { name: "", address: "", cuisine: "", latitude: null as number | null, longitude: null as number | null }
 
 export default function OwnerRestaurantsPage() {
   const { navigate, toast } = useApp()
@@ -37,7 +37,7 @@ export default function OwnerRestaurantsPage() {
     setShowForm(true)
   }
   const openEdit = (r: Restaurant) => {
-    setForm({ name: r.name, address: r.address, cuisine: r.cuisine })
+    setForm({ name: r.name, address: r.address, cuisine: r.cuisine, latitude: r.latitude ?? null, longitude: r.longitude ?? null })
     setEditId(r.id)
     setShowForm(true)
   }
@@ -55,6 +55,8 @@ export default function OwnerRestaurantsPage() {
       const updated = await apiUpdateRestaurant(editId, {
         name: form.name,
         address: form.address,
+        latitude: form.latitude,
+        longitude: form.longitude,
       })
       setRestaurants((prev) =>
         prev.map((r) =>
@@ -66,12 +68,29 @@ export default function OwnerRestaurantsPage() {
       const created = await apiCreateRestaurant({
         name: form.name,
         address: form.address,
+        latitude: form.latitude,
+        longitude: form.longitude,
       })
       const newR: Restaurant = { ...created, cuisine: form.cuisine }
       setRestaurants((prev) => [...prev, newR])
       toast("Restaurant added!", "success")
     }
     closeForm()
+  }
+
+  const useCurrentLocation = () => {
+    if (!navigator.geolocation) {
+      toast("Location is not available in this browser", "error")
+      return
+    }
+    navigator.geolocation.getCurrentPosition(
+      ({ coords }) => {
+        setForm((current) => ({ ...current, latitude: coords.latitude, longitude: coords.longitude }))
+        toast("Restaurant pin added", "success")
+      },
+      () => toast("Location permission was not granted", "error"),
+      { enableHighAccuracy: true, timeout: 10000 },
+    )
   }
 
   const handleDelete = async (id: string) => {
@@ -190,6 +209,9 @@ export default function OwnerRestaurantsPage() {
               }
               style={inputStyle}
             />
+            <button className="secondary-button location-button" onClick={useCurrentLocation}>
+              ◎ {form.latitude == null ? "Add restaurant map pin" : "Restaurant pin added — update location"}
+            </button>
             <div style={{ display: "flex", gap: 10 }}>
               <button
                 onClick={closeForm}
