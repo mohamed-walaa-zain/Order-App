@@ -7,6 +7,8 @@ import {
   createElement,
   useEffect,
 } from "react"
+import { flushSync } from "react-dom"
+import { calm } from "./bowl/fx"
 import {
   apiEnterDemo,
   apiGetCurrentUser,
@@ -207,8 +209,15 @@ export function AppProvider({ children }: { children: ReactNode }) {
     dispatch({ type: "LOGOUT" })
   }, [])
   const navigate = useCallback(
-    (page: Page, restaurantId?: string, orderId?: string) =>
-      dispatch({ type: "NAVIGATE", page, restaurantId, orderId }),
+    (page: Page, restaurantId?: string, orderId?: string) => {
+      const go = () => {
+        dispatch({ type: "NAVIGATE", page, restaurantId, orderId })
+        window.scrollTo(0, 0)
+      }
+      // A view transition carries a restaurant's plate from the list to its menu.
+      if (!document.startViewTransition || document.hidden || calm()) go()
+      else document.startViewTransition(() => flushSync(go))
+    },
     [],
   )
   const addToCart = useCallback(

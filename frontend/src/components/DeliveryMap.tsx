@@ -1,6 +1,7 @@
 import { useEffect, useRef } from "react"
 import L from "leaflet"
 import "leaflet/dist/leaflet.css"
+import { PATHS } from "./Icon"
 
 export interface MapPoint {
   latitude: number
@@ -14,18 +15,18 @@ interface DeliveryMapProps {
 }
 
 const MARKERS = {
-  restaurant: { label: "R", color: "#ff6738", title: "Restaurant" },
-  delivery: { label: "●", color: "#4a90e2", title: "Delivery" },
-  destination: { label: "⌂", color: "#2e8b57", title: "Destination" },
+  restaurant: { icon: "store", title: "Restaurant" },
+  delivery: { icon: "scooter", title: "Delivery" },
+  destination: { icon: "home", title: "Destination" },
 } as const
 
 function markerIcon(kind: keyof typeof MARKERS) {
   const marker = MARKERS[kind]
   return L.divIcon({
     className: "delivery-map-marker",
-    html: `<span style="--marker-color:${marker.color}">${marker.label}</span>`,
-    iconSize: [36, 36],
-    iconAnchor: [18, 18],
+    html: `<span class="${kind}"><svg class="icon" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="${PATHS[marker.icon]}"/></svg></span>`,
+    iconSize: [46, 46],
+    iconAnchor: [23, 23],
   })
 }
 
@@ -81,10 +82,10 @@ export default function DeliveryMap({
 
     if (latLngs.length > 1) {
       L.polyline(latLngs, {
-        color: "#ff6738",
-        weight: 3,
-        opacity: 0.68,
-        dashArray: "8 9",
+        color: "#6b0f33",
+        weight: 5,
+        opacity: 0.9,
+        dashArray: "1 11",
       }).addTo(layer)
       map.fitBounds(L.latLngBounds(latLngs).pad(0.25), { maxZoom: 16 })
     } else if (latLngs.length === 1) {
