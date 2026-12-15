@@ -4,6 +4,7 @@ use App\Http\Controllers\Api\V1\AddressController;
 use App\Http\Controllers\Api\V1\AdminController;
 use App\Http\Controllers\Api\V1\AuthController;
 use App\Http\Controllers\Api\V1\DeliveryTokenController;
+use App\Http\Controllers\Api\V1\DemoController;
 use App\Http\Controllers\Api\V1\MealController;
 use App\Http\Controllers\Api\V1\OrderController;
 use App\Http\Controllers\Api\V1\OrderTrackingController;
@@ -23,6 +24,8 @@ Route::prefix('v1')->group(function () {
         AuthController::class,
         'register',
     ])->middleware('throttle:register');
+
+    Route::post('/demo', DemoController::class)->middleware('throttle:login');
 
     Route::post('/login', [
         AuthController::class,

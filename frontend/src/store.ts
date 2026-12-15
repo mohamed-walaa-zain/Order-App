@@ -7,7 +7,13 @@ import {
   createElement,
   useEffect,
 } from "react"
-import { apiGetCurrentUser, apiLogout } from "./mockData"
+import {
+  apiEnterDemo,
+  apiGetCurrentUser,
+  apiLogout,
+  DEMO_ROLES,
+  DemoRole,
+} from "./mockData"
 import {
   User,
   CartLineItem,
@@ -177,9 +183,15 @@ export function AppProvider({ children }: { children: ReactNode }) {
   })
 
   useEffect(() => {
-    apiGetCurrentUser().then((user) =>
-      dispatch({ type: "SESSION_READY", user }),
-    )
+    // ?demo=customer|owner|admin opens the demo straight in that role (links on the CV and LinkedIn).
+    const demo = new URLSearchParams(location.search).get("demo") as DemoRole
+    if (DEMO_ROLES.includes(demo)) {
+      history.replaceState(null, "", location.pathname)
+    }
+    const session = DEMO_ROLES.includes(demo)
+      ? apiEnterDemo(demo).catch(() => null)
+      : apiGetCurrentUser()
+    session.then((user) => dispatch({ type: "SESSION_READY", user }))
   }, [])
 
   const login = useCallback(

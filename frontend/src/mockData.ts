@@ -91,10 +91,27 @@ export const MOCK_RESTAURANTS: Restaurant[] = [
   },
 ]
 
-const API_BASE = (
+const LIVE_API = (
   import.meta.env.VITE_API_URL ?? "http://localhost:8000/api/v1"
 ).replace(/\/$/, "")
+// The role demo runs on its own deployment with fictional data only.
+const DEMO_API = (
+  import.meta.env.VITE_DEMO_API_URL ??
+  "https://order-app-demo-api.vercel.app/api/v1"
+).replace(/\/$/, "")
 const TOKEN_KEY = "order-app-session-token"
+const DEMO_KEY = "order-app-demo"
+
+export type DemoRole = "customer" | "owner" | "admin"
+export const DEMO_ROLES: DemoRole[] = ["customer", "owner", "admin"]
+
+function apiBase() {
+  return sessionStorage.getItem(DEMO_KEY) ? DEMO_API : LIVE_API
+}
+
+export function isDemo() {
+  return sessionStorage.getItem(DEMO_KEY) !== null
+}
 
 function getToken() {
   return sessionStorage.getItem(TOKEN_KEY)
@@ -123,7 +140,7 @@ async function apiRequest<T>(
     headers.set("Authorization", `Bearer ${token}`)
   }
 
-  const response = await fetch(`${API_BASE}${path}`, {
+  const response = await fetch(`${apiBase()}${path}`, {
     ...options,
     headers,
   })
@@ -394,6 +411,23 @@ export async function apiLogout(): Promise<void> {
     await apiRequest<void>(`/logout`, { method: "POST" })
   } finally {
     setToken(null)
+    sessionStorage.removeItem(DEMO_KEY)
+  }
+}
+
+export async function apiEnterDemo(role: DemoRole): Promise<User> {
+  setToken(null)
+  sessionStorage.setItem(DEMO_KEY, role)
+  try {
+    const data = await apiRequest<{ user: any; token: string }>(`/demo`, {
+      method: "POST",
+      body: JSON.stringify({ role }),
+    })
+    setToken(data.token)
+    return mapUser(data.user)
+  } catch (err) {
+    sessionStorage.removeItem(DEMO_KEY)
+    throw err
   }
 }
 

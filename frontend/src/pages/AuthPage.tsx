@@ -1,7 +1,13 @@
 import { useState, FormEvent } from "react"
 import { useApp } from "../store"
-import { apiLogin, apiRegister } from "../mockData"
+import { apiEnterDemo, apiLogin, apiRegister, DemoRole } from "../mockData"
 import BrandLogo from "../components/BrandLogo"
+
+const DEMO_LABELS: Record<DemoRole, string> = {
+  customer: "Customer",
+  owner: "Restaurant owner",
+  admin: "Admin",
+}
 
 export default function AuthPage() {
   const { login, navigate, toast } = useApp()
@@ -14,6 +20,20 @@ export default function AuthPage() {
   const [businessName, setBusinessName] = useState("")
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState("")
+
+  async function enterDemo(role: DemoRole) {
+    setError("")
+    setLoading(true)
+    try {
+      const user = await apiEnterDemo(role)
+      login(user)
+      toast(`Demo: you are signed in as the ${DEMO_LABELS[role].toLowerCase()}.`, "success")
+    } catch (err: any) {
+      setError(err.message ?? "The demo is not available right now")
+    } finally {
+      setLoading(false)
+    }
+  }
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault()
@@ -140,6 +160,43 @@ export default function AuthPage() {
             backdropFilter: "blur(24px)",
           }}
         >
+          <div style={{ marginBottom: 24 }}>
+            <p
+              style={{
+                margin: "0 0 10px",
+                fontSize: 13,
+                fontWeight: 600,
+                color: "var(--muted-foreground)",
+              }}
+            >
+              Try the demo, no sign-up. Sample data only, shared by visitors.
+            </p>
+            <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+              {(Object.keys(DEMO_LABELS) as DemoRole[]).map((role) => (
+                <button
+                  key={role}
+                  type="button"
+                  disabled={loading}
+                  onClick={() => enterDemo(role)}
+                  style={{
+                    flex: "1 1 120px",
+                    padding: "9px 10px",
+                    border: "1px solid var(--primary)",
+                    borderRadius: 8,
+                    background: "transparent",
+                    color: "var(--primary)",
+                    fontWeight: 600,
+                    fontSize: 13,
+                    cursor: "pointer",
+                    fontFamily: "var(--font-body)",
+                  }}
+                >
+                  {DEMO_LABELS[role]}
+                </button>
+              ))}
+            </div>
+          </div>
+
           {/* Mode toggle */}
           <div
             style={{
