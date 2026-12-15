@@ -5,6 +5,8 @@ import {
   apiGetOrderTrackingHistory,
 } from "../mockData"
 import { DeliveryLocation, OrderTracking } from "../types"
+import Icon from "../components/Icon"
+import OrderStatusTracker from "../components/OrderStatusTracker"
 import { useApp } from "../store"
 
 const STATUS_LABELS = {
@@ -107,58 +109,71 @@ export default function TrackingPage() {
   if (!orderId) return null
 
   return (
-    <main className="page-enter tracking-page">
-      <button className="tracking-back" onClick={() => navigate(backPage)}>← Back to orders</button>
-      <header className="tracking-header">
-        <div>
-          <span className="eyebrow">Live delivery · Order #{orderId}</span>
-          <h1>{tracking ? STATUS_LABELS[tracking.status] : "Delivery tracking"}</h1>
-          <p>
-            {tracking?.trackingActive
-              ? "Location updates automatically every five seconds."
-              : "Live updates are available while the order is on the way."}
-          </p>
-        </div>
-        {tracking && <span className={`tracking-state tracking-state-${tracking.status}`}>{STATUS_LABELS[tracking.status]}</span>}
-      </header>
+    <main className="page tracking">
+      <button className="back" onClick={() => navigate(backPage)}><Icon name="back" /> Back to orders</button>
+      <h1>{tracking ? STATUS_LABELS[tracking.status] : "Delivery tracking"}</h1>
+      <p className="lead">
+        Order #{orderId}.{" "}
+        {tracking?.trackingActive
+          ? "Location updates automatically every five seconds."
+          : "Live updates are available while the order is on the way."}
+      </p>
 
       {loading ? (
-        <div className="panel tracking-loading">Loading secure tracking…</div>
+        <p className="soft">Loading secure tracking…</p>
       ) : tracking ? (
         <>
-          <section className="tracking-map-shell">
-            <DeliveryMap restaurant={restaurantPoint} delivery={deliveryPoint} destination={destinationPoint} />
-            {!restaurantPoint && !deliveryPoint && !destinationPoint && (
-              <div className="tracking-map-empty">Location coordinates have not been added yet.</div>
-            )}
-          </section>
-          <section className="tracking-summary-grid">
-            <article className="tracking-summary-card">
-              <span>Restaurant</span>
-              <strong>{tracking.restaurant.name}</strong>
-              <small>{tracking.restaurant.address}</small>
-            </article>
-            <article className="tracking-summary-card">
-              <span>Destination</span>
-              <strong>{tracking.destination.label}</strong>
-              <small>{tracking.destination.addressLine}, {tracking.destination.city}</small>
-            </article>
-            <article className="tracking-summary-card">
-              <span>Last GPS update</span>
-              <strong>{lastUpdated == null ? "Waiting for signal" : lastUpdated < 5 ? "Just now" : `${lastUpdated}s ago`}</strong>
-              <small>{tracking.trackingActive ? "Live polling is active" : "Tracking is stopped"}</small>
-            </article>
-            <article className="tracking-summary-card">
-              <span>Direct distance remaining</span>
-              <strong>{remaining == null ? "Not available" : `${remaining.toFixed(1)} km`}</strong>
-              <small>Estimate based on GPS, not road distance</small>
-            </article>
-          </section>
+          <div className="tracking-layout">
+            <section className="map-tray" aria-label="Map">
+              <DeliveryMap restaurant={restaurantPoint} delivery={deliveryPoint} destination={destinationPoint} />
+              {!restaurantPoint && !deliveryPoint && !destinationPoint && (
+                <div className="map-empty">Location coordinates have not been added yet.</div>
+              )}
+            </section>
+            <div className="rail single">
+              <div className="hang">
+                <section className="ticket" aria-label="Delivery details">
+                  <OrderStatusTracker status={tracking.status} />
+                  <dl className="facts">
+                    <div>
+                      <dt>From</dt>
+                      <dd><strong>{tracking.restaurant.name}</strong>{tracking.restaurant.address}</dd>
+                    </div>
+                    <div>
+                      <dt>To</dt>
+                      <dd><strong>{tracking.destination.label}</strong>{tracking.destination.addressLine}, {tracking.destination.city}</dd>
+                    </div>
+                    <div>
+                      <dt>Last GPS update</dt>
+                      <dd>
+                        <strong>{lastUpdated == null ? "Waiting for signal" : lastUpdated < 5 ? "Just now" : `${lastUpdated}s ago`}</strong>
+                        {tracking.trackingActive ? "Live polling is active" : "Tracking is stopped"}
+                      </dd>
+                    </div>
+                    <div>
+                      <dt>Direct distance remaining</dt>
+                      <dd>
+                        <strong>{remaining == null ? "Not available" : `${remaining.toFixed(1)} km`}</strong>
+                        Estimate based on GPS, not road distance
+                      </dd>
+                    </div>
+                  </dl>
+                </section>
+              </div>
+            </div>
+          </div>
           {state.user?.role !== "customer" && (
-            <section className="panel tracking-history">
-              <div className="section-title"><div><span className="eyebrow">Operations</span><h2>Location history</h2></div><span className="count-badge">{history.length}</span></div>
-              {history.length === 0 ? <p>No device updates have arrived yet.</p> : (
-                <ol>{[...history].reverse().map((item) => <li key={item.id}><strong>{item.latitude.toFixed(5)}, {item.longitude.toFixed(5)}</strong><span>{new Date(item.recordedAt).toLocaleString()}</span></li>)}</ol>
+            <section>
+              <h2>Location history</h2>
+              {history.length === 0 ? <p className="soft">No device updates have arrived yet.</p> : (
+                <ol className="order-list history">
+                  {[...history].reverse().map((item) => (
+                    <li key={item.id}>
+                      <strong>{item.latitude.toFixed(5)}, {item.longitude.toFixed(5)}</strong>
+                      <span className="soft">{new Date(item.recordedAt).toLocaleString()}</span>
+                    </li>
+                  ))}
+                </ol>
               )}
             </section>
           )}

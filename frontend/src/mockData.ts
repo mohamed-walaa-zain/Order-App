@@ -195,13 +195,11 @@ function mapRestaurant(raw: any): Restaurant {
     isOpen: Boolean(raw?.is_open ?? raw?.isOpen ?? true),
     ownerId: String(raw?.owner_id ?? raw?.ownerId ?? ""),
     createdAt: raw?.created_at ?? raw?.createdAt ?? new Date().toISOString(),
-    imageUrl:
-      raw?.image_url ??
-      raw?.imageUrl ??
-      "https://images.unsplash.com/photo-1544025162-d76694265947?w=800&h=500&fit=crop&auto=format",
-    cuisine: raw?.cuisine ?? raw?.category ?? "General",
-    rating: Number(raw?.rating ?? 4.5),
-    deliveryTime: raw?.delivery_time ?? raw?.deliveryTime ?? "25–35 min",
+    // The API does not send these yet. Leave them empty so the page shows nothing rather than invented values.
+    imageUrl: raw?.image_url ?? raw?.imageUrl ?? "",
+    cuisine: raw?.cuisine ?? raw?.category ?? "",
+    rating: Number(raw?.rating ?? 0),
+    deliveryTime: raw?.delivery_time ?? raw?.deliveryTime ?? "",
     latitude: raw?.latitude == null ? null : Number(raw.latitude),
     longitude: raw?.longitude == null ? null : Number(raw.longitude),
   }
@@ -286,8 +284,14 @@ export async function apiGetRestaurants(
   const data = await apiRequest<any[]>(
     `/restaurants${params.toString() ? `?${params.toString()}` : ""}`,
   )
-  return Array.isArray(data) ? data.map(mapRestaurant) : []
+  const restaurants = Array.isArray(data) ? data.map(mapRestaurant) : []
+  restaurants.forEach((restaurant) => seen.set(restaurant.id, restaurant))
+  return restaurants
 }
+
+// Restaurants already listed, so a menu page can open with its plate in place while it loads.
+const seen = new Map<string, Restaurant>()
+export const seenRestaurant = (id: string) => seen.get(id) ?? null
 
 export async function apiGetRestaurant(id: string): Promise<Restaurant | null> {
   const data = await apiRequest<any>(`/restaurants/${id}`)

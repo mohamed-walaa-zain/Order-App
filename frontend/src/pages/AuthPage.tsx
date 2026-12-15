@@ -1,13 +1,21 @@
-import { useState, FormEvent } from "react"
+import { useRef, useState, FormEvent } from "react"
 import { useApp } from "../store"
+import { Page, Role } from "../types"
 import { apiEnterDemo, apiLogin, apiRegister, DemoRole } from "../mockData"
+import Bowl, { BowlHandle } from "../components/Bowl"
 import BrandLogo from "../components/BrandLogo"
+import Icon, { IconName } from "../components/Icon"
+import { recipeFor } from "../bowl/recipes"
 
-const DEMO_LABELS: Record<DemoRole, string> = {
-  customer: "Customer",
-  owner: "Restaurant owner",
-  admin: "Admin",
+const DEMO_ROLES: Record<DemoRole, { label: string; does: string; icon: IconName }> = {
+  customer: { label: "Customer", does: "Pick a dish, order it, follow it home", icon: "user" },
+  owner: { label: "Restaurant owner", does: "Cook what comes in on the rail", icon: "pan" },
+  admin: { label: "Admin", does: "Approve new restaurants, watch orders", icon: "tally" },
 }
+
+const HOME: Record<Role, Page> = { customer: "browse", owner: "owner-restaurants", admin: "admin-dashboard" }
+
+const HERO = [{ tag: "hero", kinds: recipeFor("koshari, spicy, herbs"), amount: 1 }]
 
 export default function AuthPage() {
   const { login, navigate, toast } = useApp()
@@ -20,14 +28,19 @@ export default function AuthPage() {
   const [businessName, setBusinessName] = useState("")
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState("")
+  // An error belongs next to the part of the page that caused it.
+  const [formUsed, setFormUsed] = useState(false)
+  const bowl = useRef<BowlHandle>(null)
 
   async function enterDemo(role: DemoRole) {
+    setFormUsed(false)
     setError("")
     setLoading(true)
     try {
       const user = await apiEnterDemo(role)
       login(user)
-      toast(`Demo: you are signed in as the ${DEMO_LABELS[role].toLowerCase()}.`, "success")
+      navigate(HOME[user.role])
+      toast(`Demo: you are signed in as the ${DEMO_ROLES[role].label.toLowerCase()}.`, "success")
     } catch (err: any) {
       setError(err.message ?? "The demo is not available right now")
     } finally {
@@ -37,19 +50,14 @@ export default function AuthPage() {
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault()
+    setFormUsed(true)
     setError("")
     setLoading(true)
     try {
       if (mode === "login") {
         const user = await apiLogin(email, password)
         login(user)
-        navigate(
-          user.role === "admin"
-            ? "admin-dashboard"
-            : user.role === "owner"
-              ? "owner-restaurants"
-              : "browse",
-        )
+        navigate(HOME[user.role])
         toast(`Welcome back, ${user.name.split(" ")[0]}!`, "success")
       } else {
         if (!name.trim()) {
@@ -82,342 +90,103 @@ export default function AuthPage() {
     }
   }
 
-  const inputStyle: React.CSSProperties = {
-    width: "100%",
-    background: "var(--muted)",
-    border: "1.5px solid var(--border)",
-    borderRadius: 10,
-    padding: "13px 16px",
-    color: "var(--foreground)",
-    fontSize: 15,
-    fontFamily: "var(--font-body)",
-    boxSizing: "border-box",
-    transition: "border-color 0.15s",
-  }
-
   return (
-    <div
-      className="page-enter"
-      style={{
-        minHeight: "100vh",
-        display: "flex",
-        alignItems: "center",
-        justifyContent: "center",
-        padding: 24,
-        background: "var(--background)",
-        position: "relative",
-        overflow: "hidden",
-      }}
-    >
-      {/* Decorative background blobs */}
-      <div
-        style={{
-          position: "absolute",
-          top: -120,
-          right: -80,
-          width: 400,
-          height: 400,
-          borderRadius: "50%",
-          background:
-            "radial-gradient(circle, rgba(232,88,26,0.12) 0%, transparent 70%)",
-          pointerEvents: "none",
-        }}
-      />
-      <div
-        style={{
-          position: "absolute",
-          bottom: -100,
-          left: -60,
-          width: 350,
-          height: 350,
-          borderRadius: "50%",
-          background:
-            "radial-gradient(circle, rgba(217,79,28,0.08) 0%, transparent 70%)",
-          pointerEvents: "none",
-        }}
-      />
-
-      <div style={{ width: "100%", maxWidth: 420, position: "relative" }}>
-        {/* Logo */}
-        <div
-          style={{
-            display: "flex",
-            justifyContent: "center",
-            marginBottom: 32,
-          }}
-        >
-          <BrandLogo size={54} />
-        </div>
-
-        {/* Card */}
-        <div
-          style={{
-            background: "rgba(20, 21, 25, 0.84)",
-            border: "1px solid rgba(255,255,255,0.09)",
-            borderRadius: "calc(var(--radius) * 1.5)",
-            padding: 32,
-            boxShadow: "0 30px 90px rgba(0,0,0,0.5)",
-            backdropFilter: "blur(24px)",
-          }}
-        >
-          <div style={{ marginBottom: 24 }}>
-            <p
-              style={{
-                margin: "0 0 10px",
-                fontSize: 13,
-                fontWeight: 600,
-                color: "var(--muted-foreground)",
-              }}
-            >
-              Try the demo, no sign-up. Sample data only, shared by visitors.
-            </p>
-            <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-              {(Object.keys(DEMO_LABELS) as DemoRole[]).map((role) => (
-                <button
-                  key={role}
-                  type="button"
-                  disabled={loading}
-                  onClick={() => enterDemo(role)}
-                  style={{
-                    flex: "1 1 120px",
-                    padding: "9px 10px",
-                    border: "1px solid var(--primary)",
-                    borderRadius: 8,
-                    background: "transparent",
-                    color: "var(--primary)",
-                    fontWeight: 600,
-                    fontSize: 13,
-                    cursor: "pointer",
-                    fontFamily: "var(--font-body)",
-                  }}
-                >
-                  {DEMO_LABELS[role]}
+    <main className="auth">
+      <section className="auth-hero">
+        <div className="auth-copy">
+          <BrandLogo size={48} />
+          <h1>Good food, right on time.</h1>
+          <p className="lead">Try the demo, no sign-up. Sample data only, shared by visitors.</p>
+          <div className="rail">
+            {(Object.keys(DEMO_ROLES) as DemoRole[]).map((role) => (
+              <div className="hang" key={role}>
+                <button type="button" className="ticket role-ticket" disabled={loading} onClick={() => enterDemo(role)}>
+                  <Icon name={DEMO_ROLES[role].icon} size={26} />
+                  <strong>{DEMO_ROLES[role].label}</strong>
+                  <span>{DEMO_ROLES[role].does}</span>
                 </button>
-              ))}
-            </div>
-          </div>
-
-          {/* Mode toggle */}
-          <div
-            style={{
-              display: "flex",
-              background: "var(--muted)",
-              borderRadius: 10,
-              padding: 4,
-              marginBottom: 28,
-            }}
-          >
-            {(["login", "register"] as const).map((m) => (
-              <button
-                key={m}
-                onClick={() => {
-                  setMode(m)
-                  setError("")
-                }}
-                style={{
-                  flex: 1,
-                  padding: "9px 0",
-                  border: "none",
-                  borderRadius: 8,
-                  background: mode === m ? "var(--primary)" : "transparent",
-                  color: mode === m ? "#fff" : "var(--muted-foreground)",
-                  fontWeight: 600,
-                  fontSize: 14,
-                  cursor: "pointer",
-                  transition: "background 0.2s, color 0.2s",
-                  fontFamily: "var(--font-body)",
-                }}
-              >
-                {m === "login" ? "Sign in" : "Create account"}
-              </button>
+              </div>
             ))}
           </div>
+          {error && !formUsed && <p className="alert" role="alert">{error}</p>}
+          <a className="text-link" href="#account">Use your own account</a>
+        </div>
+        <div className="auth-bowl">
+          <Bowl ref={bowl} portions={HERO} intro />
+          <button type="button" className="btn ghost toss" onClick={() => bowl.current?.toss()}>Toss the bowl</button>
+        </div>
+      </section>
 
-          <form
-            onSubmit={handleSubmit}
-            style={{ display: "flex", flexDirection: "column", gap: 14 }}
-          >
-            {mode === "register" && (
-              <>
-                <div
-                  style={{
-                    display: "grid",
-                    gridTemplateColumns: "1fr 1fr",
-                    gap: 8,
-                    background: "var(--muted)",
-                    borderRadius: 10,
-                    padding: 4,
-                  }}
-                >
-                  {([
-                    ["customer", "Order food"],
-                    ["restaurant_owner", "Restaurant partner"],
-                  ] as const).map(([value, label]) => (
-                    <button
-                      key={value}
-                      type="button"
-                      onClick={() => setAccountType(value)}
-                      style={{
-                        border: 0,
-                        borderRadius: 8,
-                        padding: "10px 8px",
-                        cursor: "pointer",
-                        fontWeight: 700,
-                        background:
-                          accountType === value ? "var(--card)" : "transparent",
-                        color:
-                          accountType === value
-                            ? "var(--foreground)"
-                            : "var(--muted-foreground)",
-                      }}
-                    >
-                      {label}
-                    </button>
-                  ))}
-                </div>
-                <div>
-                  <label
-                    style={{
-                      display: "block",
-                      fontSize: 12,
-                      fontWeight: 600,
-                      color: "var(--muted-foreground)",
-                      marginBottom: 6,
-                      letterSpacing: "0.08em",
-                      textTransform: "uppercase",
-                    }}
-                  >
-                    Full name
-                  </label>
-                  <input
-                    type="text"
-                    value={name}
-                    onChange={(e) => setName(e.target.value)}
-                    placeholder="Layla Hassan"
-                    style={inputStyle}
-                    required
-                  />
-                </div>
-                {accountType === "restaurant_owner" && (
-                  <div>
-                    <label
-                      style={{
-                        display: "block",
-                        fontSize: 12,
-                        fontWeight: 600,
-                        color: "var(--muted-foreground)",
-                        marginBottom: 6,
-                        letterSpacing: "0.08em",
-                        textTransform: "uppercase",
-                      }}
-                    >
-                      Restaurant or business name
-                    </label>
-                    <input
-                      type="text"
-                      value={businessName}
-                      onChange={(e) => setBusinessName(e.target.value)}
-                      placeholder="Cairo Kitchen"
-                      style={inputStyle}
-                      required
-                      maxLength={255}
-                    />
-                  </div>
-                )}
-              </>
-            )}
-            <div>
-              <label
-                style={{
-                  display: "block",
-                  fontSize: 12,
-                  fontWeight: 600,
-                  color: "var(--muted-foreground)",
-                  marginBottom: 6,
-                  letterSpacing: "0.08em",
-                  textTransform: "uppercase",
-                }}
-              >
-                Email
-              </label>
-              <input
-                type="email"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                placeholder="layla@example.com"
-                style={inputStyle}
-                required
-              />
-            </div>
-            <div>
-              <label
-                style={{
-                  display: "block",
-                  fontSize: 12,
-                  fontWeight: 600,
-                  color: "var(--muted-foreground)",
-                  marginBottom: 6,
-                  letterSpacing: "0.08em",
-                  textTransform: "uppercase",
-                }}
-              >
-                Password
-              </label>
-              <input
-                type="password"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                placeholder="••••••••"
-                style={inputStyle}
-                required
-                minLength={8}
-              />
-            </div>
-
-            {error && (
-              <div
-                style={{
-                  background: "rgba(201,48,48,0.12)",
-                  border: "1px solid rgba(201,48,48,0.3)",
-                  borderRadius: 8,
-                  padding: "10px 14px",
-                  fontSize: 13,
-                  color: "#ff6b6b",
-                  fontWeight: 500,
-                }}
-              >
-                {error}
-              </div>
-            )}
-
+      <section id="account" className="auth-account">
+        <div className="segmented" role="group" aria-label="Account">
+          {(["login", "register"] as const).map((m) => (
             <button
-              type="submit"
-              disabled={loading}
-              style={{
-                marginTop: 6,
-                background: loading ? "var(--muted)" : "var(--primary)",
-                color: "#fff",
-                border: "none",
-                borderRadius: 10,
-                padding: "14px 0",
-                fontSize: 15,
-                fontWeight: 700,
-                cursor: loading ? "not-allowed" : "pointer",
-                fontFamily: "var(--font-body)",
-                letterSpacing: "0.04em",
+              key={m}
+              type="button"
+              aria-pressed={mode === m}
+              onClick={() => {
+                setMode(m)
+                setError("")
               }}
             >
-              {loading
-                ? "Loading…"
-                : mode === "login"
-                  ? "Sign in"
-                  : accountType === "restaurant_owner"
-                    ? "Apply as restaurant partner"
-                    : "Create account"}
+              {m === "login" ? "Sign in" : "Create account"}
             </button>
-          </form>
+          ))}
         </div>
-      </div>
-    </div>
+
+        <form onSubmit={handleSubmit} className="form">
+          {mode === "register" && (
+            <>
+              <div className="segmented" role="group" aria-label="Account type">
+                {([
+                  ["customer", "Order food"],
+                  ["restaurant_owner", "Restaurant partner"],
+                ] as const).map(([value, label]) => (
+                  <button key={value} type="button" aria-pressed={accountType === value} onClick={() => setAccountType(value)}>
+                    {label}
+                  </button>
+                ))}
+              </div>
+              <label className="field">
+                Full name
+                <input type="text" value={name} onChange={(e) => setName(e.target.value)} placeholder="Layla Hassan" autoComplete="name" required />
+              </label>
+              {accountType === "restaurant_owner" && (
+                <label className="field">
+                  Restaurant or business name
+                  <input type="text" value={businessName} onChange={(e) => setBusinessName(e.target.value)} placeholder="Cairo Kitchen" required maxLength={255} />
+                </label>
+              )}
+            </>
+          )}
+          <label className="field">
+            Email
+            <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="layla@example.com" autoComplete="email" required />
+          </label>
+          <label className="field">
+            Password
+            <input
+              type="password"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              placeholder="••••••••"
+              autoComplete={mode === "login" ? "current-password" : "new-password"}
+              required
+              minLength={8}
+            />
+          </label>
+          {error && formUsed && <p className="alert" role="alert">{error}</p>}
+          <button type="submit" className="btn" disabled={loading}>
+            {loading
+              ? "Loading…"
+              : mode === "login"
+                ? "Sign in"
+                : accountType === "restaurant_owner"
+                  ? "Apply as restaurant partner"
+                  : "Create account"}
+          </button>
+        </form>
+      </section>
+    </main>
   )
 }
