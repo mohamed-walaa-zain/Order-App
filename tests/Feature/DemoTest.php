@@ -14,6 +14,7 @@ class DemoTest extends TestCase
 
     public function test_demo_is_closed_unless_demo_mode_is_on(): void
     {
+        config(['app.debug' => false]);
         $this->postJson('/api/v1/demo', ['role' => 'admin'])->assertNotFound();
         $this->assertSame(0, User::count());
     }
@@ -57,13 +58,13 @@ class DemoTest extends TestCase
 
     public function test_sign_up_is_off_in_demo_mode(): void
     {
-        config(['app.demo' => true]);
+        config(['app.demo' => true, 'app.debug' => false]);
 
         $this->postJson('/api/v1/register', [
             'name' => 'Real Person',
             'email' => 'real@example.com',
             'password' => 'Password123!',
             'password_confirmation' => 'Password123!',
-        ])->assertForbidden();
+        ])->assertForbidden()->assertJsonPath('message', 'Sign-up is turned off in the demo. Use one of the demo roles.');
     }
 }

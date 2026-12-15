@@ -97,7 +97,7 @@ const LIVE_API = (
 // The role demo runs on its own deployment with fictional data only.
 const DEMO_API = (
   import.meta.env.VITE_DEMO_API_URL ??
-  "https://order-app-demo-api.vercel.app/api/v1"
+  "https://order-app-demo-api.vercel.app/index.php/api/v1"
 ).replace(/\/$/, "")
 const TOKEN_KEY = "order-app-session-token"
 const DEMO_KEY = "order-app-demo"
