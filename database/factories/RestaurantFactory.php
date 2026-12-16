@@ -15,6 +15,8 @@ class RestaurantFactory extends Factory
             'name' => fake()->company(),
             'address' => fake()->address(),
             'is_open' => true,
+            'latitude' => fake()->latitude(),
+            'longitude' => fake()->longitude(),
         ];
     }
 }

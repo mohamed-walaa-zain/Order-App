@@ -1,27 +1,33 @@
 import { useCallback, useEffect, useState } from "react"
 import {
   apiGetAdminOverview,
+  apiGetOrders,
   apiGetOwnerApplications,
   apiReviewOwnerApplication,
 } from "../mockData"
-import { AdminStats, OwnerApplication } from "../types"
+import { AdminStats, Order, OwnerApplication } from "../types"
+import { StatusTag } from "../components/OrderTicket"
 import { useApp } from "../store"
 
 export default function AdminDashboardPage() {
-  const { toast } = useApp()
+  const { navigate, toast } = useApp()
   const [stats, setStats] = useState<AdminStats | null>(null)
   const [applications, setApplications] = useState<OwnerApplication[]>([])
   const [loading, setLoading] = useState(true)
   const [reviewing, setReviewing] = useState<string | null>(null)
+  const [orders, setOrders] = useState<Order[]>([])
+  const [stamps, setStamps] = useState<Record<string, "Approved" | "Rejected">>({})
 
   const load = useCallback(async () => {
     try {
-      const [overview, pending] = await Promise.all([
+      const [overview, pending, recentOrders] = await Promise.all([
         apiGetAdminOverview(),
         apiGetOwnerApplications(),
+        apiGetOrders(),
       ])
       setStats(overview)
       setApplications(pending)
+      setOrders(recentOrders)
     } catch (error: any) {
       toast(error.message ?? "Could not load admin dashboard", "error")
     } finally {
@@ -37,6 +43,9 @@ export default function AdminDashboardPage() {
     setReviewing(id)
     try {
       await apiReviewOwnerApplication(id, decision)
+      // Leave the stamped ticket up long enough to read before it comes down.
+      setStamps((current) => ({ ...current, [id]: decision === "approve" ? "Approved" : "Rejected" }))
+      await new Promise((done) => setTimeout(done, 900))
       setApplications((current) =>
         current.filter((application) => application.id !== id),
       )
@@ -62,20 +71,14 @@ export default function AdminDashboardPage() {
   }
 
   return (
-    <main className="page-enter dashboard-page admin-page">
-      <div className="page-heading">
-        <span className="eyebrow">Operations console</span>
-        <h1>Admin dashboard</h1>
-        <p>
-          Review restaurant partners and monitor the marketplace from one
-          protected workspace.
-        </p>
-      </div>
+    <main className="page">
+      <h1>Admin dashboard</h1>
+      <p className="lead">Review restaurant partners and monitor the marketplace from one protected workspace.</p>
       {loading ? (
-        <p>Loading dashboard…</p>
+        <p className="soft">Loading dashboard…</p>
       ) : (
         <>
-          <section className="stats-grid">
+          <dl className="tally">
             {[
               ["Customers", stats?.customers],
               ["Restaurant owners", stats?.restaurantOwners],
@@ -83,57 +86,61 @@ export default function AdminDashboardPage() {
               ["Orders", stats?.orders],
               ["Awaiting review", stats?.pendingApplications],
             ].map(([label, value]) => (
-              <article className="stat-card" key={String(label)}>
-                <span>{label}</span>
-                <strong>{value ?? 0}</strong>
-              </article>
-            ))}
-          </section>
-          <section className="panel applications-panel">
-            <div className="section-title">
-              <div>
-                <span className="eyebrow">Partner onboarding</span>
-                <h2>Pending applications</h2>
+              <div key={String(label)}>
+                <dt>{label}</dt>
+                <dd key={value}>{value ?? 0}</dd>
               </div>
-              <span className="count-badge">{applications.length}</span>
-            </div>
+            ))}
+          </dl>
+
+          <section>
+            <h2>Pending applications</h2>
             {applications.length === 0 ? (
-              <div className="empty-state">
-                <span>✓</span>
+              <div className="empty">
                 <h3>All caught up</h3>
                 <p>There are no restaurant applications waiting for review.</p>
               </div>
             ) : (
-              applications.map((application) => (
-                <article className="application-row" key={application.id}>
-                  <div>
-                    <h3>{application.businessName}</h3>
-                    <p>
-                      {application.applicant?.name ?? "Applicant"} ·{" "}
-                      {application.applicant?.email ?? "Email unavailable"}
-                    </p>
-                    {application.notes && (
-                      <p className="application-notes">{application.notes}</p>
-                    )}
+              <div className="rail wide">
+                {applications.map((application) => (
+                  <div className="hang" key={application.id}>
+                    <article className="ticket">
+                      <h3>{application.businessName}</h3>
+                      <p className="soft">{application.applicant?.name ?? "Applicant"}</p>
+                      <p className="soft breakable">{application.applicant?.email ?? "Email unavailable"}</p>
+                      {application.notes && <p>{application.notes}</p>}
+                      <div className="actions">
+                        <button className="btn plain danger" disabled={reviewing === application.id} onClick={() => review(application.id, "reject")}>Reject</button>
+                        <button className="btn" disabled={reviewing === application.id} onClick={() => review(application.id, "approve")}>Approve owner</button>
+                      </div>
+                      {stamps[application.id] && (
+                        <span className={`stamp ${stamps[application.id].toLowerCase()}`} role="status">{stamps[application.id]}</span>
+                      )}
+                    </article>
                   </div>
-                  <div className="review-actions">
-                    <button
-                      className="secondary-button danger-button"
-                      disabled={reviewing === application.id}
-                      onClick={() => review(application.id, "reject")}
-                    >
-                      Reject
+                ))}
+              </div>
+            )}
+          </section>
+
+          <section>
+            <h2>Recent orders</h2>
+            {orders.length === 0 ? (
+              <p className="soft">No orders yet.</p>
+            ) : (
+              <ul className="order-list">
+                {orders.map((order) => (
+                  <li key={order.id}>
+                    <strong>#{order.id}</strong>
+                    <span>{order.restaurantName}</span>
+                    <span className="soft">{order.address.city}</span>
+                    <StatusTag status={order.status} />
+                    <button className="quiet" onClick={() => navigate("order-tracking", undefined, order.id)} aria-label={`Inspect tracking for order ${order.id}`}>
+                      Inspect tracking
                     </button>
-                    <button
-                      className="primary-button"
-                      disabled={reviewing === application.id}
-                      onClick={() => review(application.id, "approve")}
-                    >
-                      Approve owner
-                    </button>
-                  </div>
-                </article>
-              ))
+                  </li>
+                ))}
+              </ul>
             )}
           </section>
         </>

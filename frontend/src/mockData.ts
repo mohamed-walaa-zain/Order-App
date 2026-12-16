@@ -4,6 +4,8 @@ import {
   Meal,
   Order,
   OwnerApplication,
+  DeliveryLocation,
+  OrderTracking,
   Restaurant,
   User,
 } from "./types"
@@ -89,10 +91,27 @@ export const MOCK_RESTAURANTS: Restaurant[] = [
   },
 ]
 
-const API_BASE = (
+const LIVE_API = (
   import.meta.env.VITE_API_URL ?? "http://localhost:8000/api/v1"
 ).replace(/\/$/, "")
+// The role demo runs on its own deployment with fictional data only.
+const DEMO_API = (
+  import.meta.env.VITE_DEMO_API_URL ??
+  "https://order-app-demo-api.vercel.app/index.php/api/v1"
+).replace(/\/$/, "")
 const TOKEN_KEY = "order-app-session-token"
+const DEMO_KEY = "order-app-demo"
+
+export type DemoRole = "customer" | "owner" | "admin"
+export const DEMO_ROLES: DemoRole[] = ["customer", "owner", "admin"]
+
+function apiBase() {
+  return sessionStorage.getItem(DEMO_KEY) ? DEMO_API : LIVE_API
+}
+
+export function isDemo() {
+  return sessionStorage.getItem(DEMO_KEY) !== null
+}
 
 function getToken() {
   return sessionStorage.getItem(TOKEN_KEY)
@@ -121,7 +140,7 @@ async function apiRequest<T>(
     headers.set("Authorization", `Bearer ${token}`)
   }
 
-  const response = await fetch(`${API_BASE}${path}`, {
+  const response = await fetch(`${apiBase()}${path}`, {
     ...options,
     headers,
   })
@@ -176,13 +195,13 @@ function mapRestaurant(raw: any): Restaurant {
     isOpen: Boolean(raw?.is_open ?? raw?.isOpen ?? true),
     ownerId: String(raw?.owner_id ?? raw?.ownerId ?? ""),
     createdAt: raw?.created_at ?? raw?.createdAt ?? new Date().toISOString(),
-    imageUrl:
-      raw?.image_url ??
-      raw?.imageUrl ??
-      "https://images.unsplash.com/photo-1544025162-d76694265947?w=800&h=500&fit=crop&auto=format",
-    cuisine: raw?.cuisine ?? raw?.category ?? "General",
-    rating: Number(raw?.rating ?? 4.5),
-    deliveryTime: raw?.delivery_time ?? raw?.deliveryTime ?? "25–35 min",
+    // The API does not send these yet. Leave them empty so the page shows nothing rather than invented values.
+    imageUrl: raw?.image_url ?? raw?.imageUrl ?? "",
+    cuisine: raw?.cuisine ?? raw?.category ?? "",
+    rating: Number(raw?.rating ?? 0),
+    deliveryTime: raw?.delivery_time ?? raw?.deliveryTime ?? "",
+    latitude: raw?.latitude == null ? null : Number(raw.latitude),
+    longitude: raw?.longitude == null ? null : Number(raw.longitude),
   }
 }
 
@@ -209,6 +228,8 @@ function mapAddress(raw: any): Address {
     street: raw?.address_line ?? raw?.street ?? "",
     city: raw?.city ?? "",
     phone: raw?.phone ?? "",
+    latitude: raw?.latitude == null ? null : Number(raw.latitude),
+    longitude: raw?.longitude == null ? null : Number(raw.longitude),
   }
 }
 
@@ -263,8 +284,14 @@ export async function apiGetRestaurants(
   const data = await apiRequest<any[]>(
     `/restaurants${params.toString() ? `?${params.toString()}` : ""}`,
   )
-  return Array.isArray(data) ? data.map(mapRestaurant) : []
+  const restaurants = Array.isArray(data) ? data.map(mapRestaurant) : []
+  restaurants.forEach((restaurant) => seen.set(restaurant.id, restaurant))
+  return restaurants
 }
+
+// Restaurants already listed, so a menu page can open with its plate in place while it loads.
+const seen = new Map<string, Restaurant>()
+export const seenRestaurant = (id: string) => seen.get(id) ?? null
 
 export async function apiGetRestaurant(id: string): Promise<Restaurant | null> {
   const data = await apiRequest<any>(`/restaurants/${id}`)
@@ -298,8 +325,60 @@ export async function apiGetOrders(): Promise<Order[]> {
   return Array.isArray(data) ? data.map(mapOrder) : []
 }
 
+function mapDeliveryLocation(raw: any): DeliveryLocation {
+  return {
+    id: String(raw?.id ?? ""),
+    latitude: Number(raw?.latitude),
+    longitude: Number(raw?.longitude),
+    recordedAt: raw?.recorded_at ?? new Date().toISOString(),
+  }
+}
+
+export async function apiGetOrderTracking(id: string): Promise<OrderTracking> {
+  const raw = await apiRequest<any>(`/orders/${id}/tracking`)
+  return {
+    orderId: String(raw?.order_id ?? id),
+    status: raw?.status ?? "pending",
+    trackingActive: Boolean(raw?.tracking_active),
+    location: raw?.location ? mapDeliveryLocation(raw.location) : null,
+    restaurant: {
+      id: String(raw?.restaurant?.id ?? ""),
+      name: raw?.restaurant?.name ?? "Restaurant",
+      address: raw?.restaurant?.address ?? "",
+      latitude:
+        raw?.restaurant?.latitude == null
+          ? null
+          : Number(raw.restaurant.latitude),
+      longitude:
+        raw?.restaurant?.longitude == null
+          ? null
+          : Number(raw.restaurant.longitude),
+    },
+    destination: {
+      label: raw?.destination?.label ?? "Delivery address",
+      addressLine: raw?.destination?.address_line ?? "",
+      city: raw?.destination?.city ?? "",
+      latitude:
+        raw?.destination?.latitude == null
+          ? null
+          : Number(raw.destination.latitude),
+      longitude:
+        raw?.destination?.longitude == null
+          ? null
+          : Number(raw.destination.longitude),
+    },
+  }
+}
+
+export async function apiGetOrderTrackingHistory(
+  id: string,
+): Promise<DeliveryLocation[]> {
+  const data = await apiRequest<any[]>(`/orders/${id}/tracking/history`)
+  return Array.isArray(data) ? data.map(mapDeliveryLocation) : []
+}
+
 export async function apiLogin(email: string, password: string): Promise<User> {
-  const data = await apiRequest<{ user: any token: string }>(`/login`, {
+  const data = await apiRequest<{ user: any; token: string }>(`/login`, {
     method: "POST",
     body: JSON.stringify({ email, password }),
   })
@@ -336,6 +415,23 @@ export async function apiLogout(): Promise<void> {
     await apiRequest<void>(`/logout`, { method: "POST" })
   } finally {
     setToken(null)
+    sessionStorage.removeItem(DEMO_KEY)
+  }
+}
+
+export async function apiEnterDemo(role: DemoRole): Promise<User> {
+  setToken(null)
+  sessionStorage.setItem(DEMO_KEY, role)
+  try {
+    const data = await apiRequest<{ user: any; token: string }>(`/demo`, {
+      method: "POST",
+      body: JSON.stringify({ role }),
+    })
+    setToken(data.token)
+    return mapUser(data.user)
+  } catch (err) {
+    sessionStorage.removeItem(DEMO_KEY)
+    throw err
   }
 }
 
@@ -344,6 +440,8 @@ export async function apiCreateAddress(payload: {
   street: string
   city: string
   phone: string
+  latitude?: number | null
+  longitude?: number | null
 }): Promise<Address> {
   const data = await apiRequest<any>(`/addresses`, {
     method: "POST",
@@ -352,6 +450,8 @@ export async function apiCreateAddress(payload: {
       address_line: payload.street,
       city: payload.city,
       phone: payload.phone,
+      latitude: payload.latitude,
+      longitude: payload.longitude,
     }),
   })
   return mapAddress(data)
@@ -359,7 +459,7 @@ export async function apiCreateAddress(payload: {
 
 export async function apiUpdateAddress(
   id: string,
-  payload: { label: string street: string city: string phone: string },
+  payload: { label: string; street: string; city: string; phone: string; latitude?: number | null; longitude?: number | null },
 ): Promise<Address> {
   const data = await apiRequest<any>(`/addresses/${id}`, {
     method: "PUT",
@@ -368,6 +468,8 @@ export async function apiUpdateAddress(
       address_line: payload.street,
       city: payload.city,
       phone: payload.phone,
+      latitude: payload.latitude,
+      longitude: payload.longitude,
     }),
   })
   return mapAddress(data)
@@ -380,7 +482,7 @@ export async function apiDeleteAddress(id: string): Promise<void> {
 export async function apiCreateOrder(payload: {
   restaurant_id: string
   address_id: string
-  items: { meal_id: string quantity: number }[]
+  items: { meal_id: string; quantity: number }[]
 }): Promise<Order> {
   const data = await apiRequest<any>(`/orders`, {
     method: "POST",
@@ -410,6 +512,8 @@ export async function apiGetOwnerRestaurants(): Promise<Restaurant[]> {
 export async function apiCreateRestaurant(payload: {
   name: string
   address: string
+  latitude?: number | null
+  longitude?: number | null
 }): Promise<Restaurant> {
   return mapRestaurant(
     await apiRequest<any>(`/restaurants`, {
@@ -421,7 +525,7 @@ export async function apiCreateRestaurant(payload: {
 
 export async function apiUpdateRestaurant(
   id: string,
-  payload: { name?: string address?: string isOpen?: boolean },
+  payload: { name?: string; address?: string; isOpen?: boolean; latitude?: number | null; longitude?: number | null },
 ): Promise<Restaurant> {
   return mapRestaurant(
     await apiRequest<any>(`/restaurants/${id}`, {
@@ -430,6 +534,8 @@ export async function apiUpdateRestaurant(
         ...(payload.name !== undefined ? { name: payload.name } : {}),
         ...(payload.address !== undefined ? { address: payload.address } : {}),
         ...(payload.isOpen !== undefined ? { is_open: payload.isOpen } : {}),
+        ...(payload.latitude !== undefined ? { latitude: payload.latitude } : {}),
+        ...(payload.longitude !== undefined ? { longitude: payload.longitude } : {}),
       }),
     }),
   )
@@ -441,7 +547,7 @@ export async function apiDeleteRestaurant(id: string): Promise<void> {
 
 export async function apiCreateMeal(
   restaurantId: string,
-  payload: { name: string description: string price: number },
+  payload: { name: string; description: string; price: number },
 ): Promise<Meal> {
   return mapMeal(
     await apiRequest<any>(`/restaurants/${restaurantId}/meals`, {

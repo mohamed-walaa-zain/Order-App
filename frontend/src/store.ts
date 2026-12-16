@@ -7,7 +7,15 @@ import {
   createElement,
   useEffect,
 } from "react"
-import { apiGetCurrentUser, apiLogout } from "./mockData"
+import { flushSync } from "react-dom"
+import { calm } from "./bowl/fx"
+import {
+  apiEnterDemo,
+  apiGetCurrentUser,
+  apiLogout,
+  DEMO_ROLES,
+  DemoRole,
+} from "./mockData"
 import {
   User,
   CartLineItem,
@@ -28,21 +36,22 @@ interface AppState {
   sessionLoading: boolean
 }
 
-type Action = { type: "LOGIN" user: User } | {
+type Action = { type: "LOGIN"; user: User } | {
   type: "SESSION_READY"
   user: User | null
 } | { type: "LOGOUT" } | {
   type: "NAVIGATE"
   page: Page
   restaurantId?: string
-} | { type: "CART_ADD" meal: Meal } | { type: "CART_REMOVE" mealId: string } | {
+  orderId?: string
+} | { type: "CART_ADD"; meal: Meal } | { type: "CART_REMOVE"; mealId: string } | {
   type: "CART_SET_QTY"
   mealId: string
   qty: number
-} | { type: "CART_CLEAR" } | { type: "SET_ADDRESS" address: Address } | {
+} | { type: "CART_CLEAR" } | { type: "SET_ADDRESS"; address: Address } | {
   type: "TOAST_ADD"
   toast: Toast
-} | { type: "TOAST_REMOVE" id: string }
+} | { type: "TOAST_REMOVE"; id: string }
 
 function reducer(state: AppState, action: Action): AppState {
   switch (action.type) {
@@ -75,7 +84,11 @@ function reducer(state: AppState, action: Action): AppState {
     case "NAVIGATE":
       return {
         ...state,
-        nav: { page: action.page, restaurantId: action.restaurantId },
+        nav: {
+          page: action.page,
+          restaurantId: action.restaurantId,
+          orderId: action.orderId,
+        },
       }
     case "CART_ADD": {
       const { meal } = action
@@ -146,7 +159,7 @@ interface AppContextValue {
   state: AppState
   login: (user: User) => void
   logout: () => void
-  navigate: (page: Page, restaurantId?: string) => void
+  navigate: (page: Page, restaurantId?: string, orderId?: string) => void
   addToCart: (meal: Meal) => void
   removeFromCart: (mealId: string) => void
   setCartQty: (mealId: string, qty: number) => void
@@ -172,9 +185,15 @@ export function AppProvider({ children }: { children: ReactNode }) {
   })
 
   useEffect(() => {
-    apiGetCurrentUser().then((user) =>
-      dispatch({ type: "SESSION_READY", user }),
-    )
+    // ?demo=customer|owner|admin opens the demo straight in that role (links on the CV and LinkedIn).
+    const demo = new URLSearchParams(location.search).get("demo") as DemoRole
+    if (DEMO_ROLES.includes(demo)) {
+      history.replaceState(null, "", location.pathname)
+    }
+    const session = DEMO_ROLES.includes(demo)
+      ? apiEnterDemo(demo).catch(() => null)
+      : apiGetCurrentUser()
+    session.then((user) => dispatch({ type: "SESSION_READY", user }))
   }, [])
 
   const login = useCallback(
@@ -190,8 +209,15 @@ export function AppProvider({ children }: { children: ReactNode }) {
     dispatch({ type: "LOGOUT" })
   }, [])
   const navigate = useCallback(
-    (page: Page, restaurantId?: string) =>
-      dispatch({ type: "NAVIGATE", page, restaurantId }),
+    (page: Page, restaurantId?: string, orderId?: string) => {
+      const go = () => {
+        dispatch({ type: "NAVIGATE", page, restaurantId, orderId })
+        window.scrollTo(0, 0)
+      }
+      // A view transition carries a restaurant's plate from the list to its menu.
+      if (!document.startViewTransition || document.hidden || calm()) go()
+      else document.startViewTransition(() => flushSync(go))
+    },
     [],
   )
   const addToCart = useCallback(

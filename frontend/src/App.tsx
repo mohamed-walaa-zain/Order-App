@@ -1,3 +1,5 @@
+import { lazy, Suspense, useEffect } from "react"
+import { listenForTouch } from "./bowl/fx"
 import { AppProvider, useApp } from "./store"
 import NavBar from "./components/NavBar"
 import ToastContainer from "./components/Toast"
@@ -14,28 +16,20 @@ import OwnerOrdersPage from "./pages/OwnerOrdersPage"
 import PartnerApplicationPage from "./pages/PartnerApplicationPage"
 import AdminDashboardPage from "./pages/AdminDashboardPage"
 
+// Only this page needs the map library.
+const TrackingPage = lazy(() => import("./pages/TrackingPage"))
+
 function Router() {
   const { state } = useApp()
   const { user, nav } = state
 
   if (state.sessionLoading) {
-    return (
-      <div
-        style={{
-          minHeight: "100vh",
-          display: "grid",
-          placeItems: "center",
-          color: "var(--muted-foreground)",
-        }}
-      >
-        Loading…
-      </div>
-    )
+    return <p className="loading-page">Loading…</p>
   }
 
   // Unauthenticated routes
   if (!user) {
-    return nav.page === "register" ? <AuthPage /> : <AuthPage />
+    return <AuthPage />
   }
 
   // Authenticated routes
@@ -50,6 +44,12 @@ function Router() {
       return <AddressesPage />
     case "orders":
       return <OrdersPage />
+    case "order-tracking":
+      return (
+        <Suspense fallback={<p className="loading-page">Loading…</p>}>
+          <TrackingPage />
+        </Suspense>
+      )
     case "profile":
       return <ProfilePage />
     case "owner-restaurants":
@@ -75,54 +75,13 @@ function Router() {
 
 function AppShell() {
   const { state } = useApp()
-  const { user, nav } = state
-  const isAuth = !user
-  const isRestaurantDetail = nav.page === "restaurant"
-
-  // Restaurant detail has its own back button; other auth pages have no nav
-  const showNav = user && !isAuth
-
-  // On desktop, authenticated pages need left margin for sidebar
-  const pageStyle: React.CSSProperties = showNav
-    ? {
-        flex: 1,
-        minHeight: "100vh",
-        background: "var(--background)",
-        overflowY: "auto",
-      }
-    : {
-        flex: 1,
-        minHeight: "100vh",
-        background: "var(--background)",
-      }
-
+  useEffect(listenForTouch, [])
   return (
-    <div
-      style={{
-        display: "flex",
-        minHeight: "100vh",
-        background: "var(--background)",
-      }}
-    >
-      {showNav && <NavBar />}
-      <div
-        style={{
-          ...pageStyle,
-          ...(showNav ? {} : {}),
-        }}
-        className={showNav ? "app-content" : ""}
-      >
-        <Router />
-      </div>
+    <>
+      {state.user && <NavBar />}
+      <Router />
       <ToastContainer />
-      <style>{`
-        @media (min-width: 900px) {
-          .app-content {
-            margin-left: 240px;
-          }
-        }
-      `}</style>
-    </div>
+    </>
   )
 }
 

@@ -26,6 +26,8 @@ class UpdateRestaurantRequest extends FormRequest
             'name' => ['sometimes', 'required', 'string', 'max:255'],
             'address' => ['sometimes', 'required', 'string', 'max:255'],
             'is_open' => ['sometimes', 'required', 'boolean'],
+            'latitude' => ['sometimes', 'nullable', 'numeric', 'between:-90,90', 'required_with:longitude'],
+            'longitude' => ['sometimes', 'nullable', 'numeric', 'between:-180,180', 'required_with:latitude'],
         ];
     }
 }

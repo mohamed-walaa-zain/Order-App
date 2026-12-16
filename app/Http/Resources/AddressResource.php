@@ -15,6 +15,8 @@ class AddressResource extends JsonResource
             'address_line' => $this->address_line,
             'city' => $this->city,
             'phone' => $this->phone,
+            'latitude' => $this->latitude,
+            'longitude' => $this->longitude,
         ];
     }
 }

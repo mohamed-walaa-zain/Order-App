@@ -2,7 +2,10 @@ import { useState, useEffect } from "react"
 import { Address } from "../types"
 import { useApp } from "../store"
 import { apiCreateAddress, apiCreateOrder, apiGetAddresses } from "../mockData"
+import { pop } from "../bowl/fx"
+import { recipeFor } from "../bowl/recipes"
 import CartItemRow from "../components/CartItemRow"
+import OrderBowl from "../components/OrderBowl"
 import AddressCard from "../components/AddressCard"
 
 export default function CartPage() {
@@ -41,7 +44,7 @@ export default function CartPage() {
     }
     setPlacing(true)
     try {
-      await apiCreateOrder({
+      const order = await apiCreateOrder({
         restaurant_id: cart[0].meal.restaurantId,
         address_id: selectedAddress.id,
         items: cart.map((item) => ({
@@ -49,12 +52,14 @@ export default function CartPage() {
           quantity: item.quantity,
         })),
       })
+      const food = cart.flatMap(({ meal }) => recipeFor(`${meal.name} ${meal.description}`))
+      pop(innerWidth / 2, innerHeight * 0.55, 70, food, 3)
       clearCart()
       toast(
-        "Order placed! 🎉 Hang tight, the restaurant is getting to work.",
+        "Order placed! Hang tight, the restaurant is getting to work.",
         "success",
       )
-      navigate("orders")
+      navigate("orders", undefined, order.id)
     } catch (error) {
       toast(
         error instanceof Error ? error.message : "Could not place the order",
@@ -65,265 +70,61 @@ export default function CartPage() {
     }
   }
 
-  const inputStyle: React.CSSProperties = {
-    width: "100%",
-    background: "var(--muted)",
-    border: "1.5px solid var(--border)",
-    borderRadius: 10,
-    padding: "11px 14px",
-    color: "var(--foreground)",
-    fontSize: 14,
-    fontFamily: "var(--font-body)",
-    boxSizing: "border-box",
-  }
-
   if (cart.length === 0) {
     return (
-      <div
-        className="page-enter"
-        style={{
-          display: "flex",
-          flexDirection: "column",
-          alignItems: "center",
-          justifyContent: "center",
-          padding: 48,
-          minHeight: "60vh",
-          textAlign: "center",
-        }}
-      >
-        <p style={{ fontSize: 56, marginBottom: 16 }}>🛒</p>
-        <h2
-          className="font-display"
-          style={{ fontSize: 26, fontWeight: 700, margin: "0 0 10px" }}
-        >
-          Your cart is empty
-        </h2>
-        <p
-          style={{
-            color: "var(--muted-foreground)",
-            fontSize: 15,
-            maxWidth: 280,
-            margin: "0 auto 24px",
-          }}
-        >
-          Browse restaurants and add some items to get started.
-        </p>
-        <button
-          onClick={() => navigate("browse")}
-          style={{
-            background: "var(--primary)",
-            color: "#fff",
-            border: "none",
-            borderRadius: 10,
-            padding: "13px 28px",
-            fontWeight: 700,
-            fontSize: 15,
-            cursor: "pointer",
-            fontFamily: "var(--font-body)",
-          }}
-        >
-          Browse restaurants
-        </button>
-      </div>
+      <main className="page empty cart-empty">
+        <OrderBowl grain={1.4} />
+        <h1>Your cart is empty</h1>
+        <p>Browse restaurants and add some items to get started.</p>
+        <button className="btn" onClick={() => navigate("browse")}>Browse restaurants</button>
+      </main>
     )
   }
 
   return (
-    <div
-      className="page-enter"
-      style={{ padding: "24px 20px 100px", maxWidth: 720, margin: "0 auto" }}
-    >
-      <h1
-        className="font-display"
-        style={{ fontSize: 28, fontWeight: 700, margin: "0 0 24px" }}
-      >
-        Your cart
-      </h1>
-
-      {/* Cart items */}
-      <div
-        style={{
-          background: "var(--card)",
-          border: "1px solid var(--border)",
-          borderRadius: "var(--radius)",
-          marginBottom: 20,
-          overflow: "hidden",
-        }}
-      >
-        <div
-          style={{
-            padding: "14px 20px",
-            borderBottom: "1px solid var(--border)",
-          }}
-        >
-          <h2
-            style={{
-              margin: 0,
-              fontSize: 14,
-              fontWeight: 700,
-              color: "var(--muted-foreground)",
-              letterSpacing: "0.08em",
-              textTransform: "uppercase",
-            }}
-          >
-            Items
-          </h2>
-        </div>
-        <div style={{ padding: "0 20px" }}>
-          {cart.map((item) => (
-            <CartItemRow key={item.meal.id} item={item} />
-          ))}
-        </div>
+    <main className="page cart">
+      <div className="cart-bowl">
+        <h1>Your cart</h1>
+        <OrderBowl grain={1.3} />
       </div>
 
-      {/* Delivery address */}
-      <div
-        style={{
-          background: "var(--card)",
-          border: "1px solid var(--border)",
-          borderRadius: "var(--radius)",
-          marginBottom: 20,
-          overflow: "hidden",
-        }}
-      >
-        <div
-          style={{
-            padding: "14px 20px 14px",
-            borderBottom: "1px solid var(--border)",
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "space-between",
-          }}
-        >
-          <h2
-            style={{
-              margin: 0,
-              fontSize: 14,
-              fontWeight: 700,
-              color: "var(--muted-foreground)",
-              letterSpacing: "0.08em",
-              textTransform: "uppercase",
-            }}
-          >
-            Delivery address
-          </h2>
-          <button
-            onClick={() => setShowAddNew((v) => !v)}
-            style={{
-              background: "none",
-              border: "none",
-              color: "var(--primary)",
-              fontWeight: 600,
-              fontSize: 13,
-              cursor: "pointer",
-              fontFamily: "var(--font-body)",
-            }}
-          >
-            {showAddNew ? "Cancel" : "+ Add new"}
-          </button>
-        </div>
-        <div
-          style={{
-            padding: 16,
-            display: "flex",
-            flexDirection: "column",
-            gap: 10,
-          }}
-        >
+      <div className="cart-work">
+        <section className="deliver-to" aria-labelledby="deliver-to">
+          <div className="title-row">
+            <h2 id="deliver-to">Delivery address</h2>
+            <button className="quiet" onClick={() => setShowAddNew((v) => !v)}>{showAddNew ? "Cancel" : "Add new"}</button>
+          </div>
           {loadingAddresses ? (
-            <p style={{ color: "var(--muted-foreground)", fontSize: 14 }}>
-              Loading addresses…
-            </p>
+            <p className="soft">Loading addresses…</p>
           ) : (
             addresses.map((addr) => (
-              <AddressCard
-                key={addr.id}
-                address={addr}
-                selected={selectedAddress?.id === addr.id}
-                onSelect={() => setAddress(addr)}
-              />
+              <AddressCard key={addr.id} address={addr} selected={selectedAddress?.id === addr.id} onSelect={() => setAddress(addr)} />
             ))
           )}
           {!loadingAddresses && addresses.length === 0 && !showAddNew && (
-            <p
-              style={{
-                color: "var(--muted-foreground)",
-                fontSize: 14,
-                padding: "8px 0",
-              }}
-            >
-              No saved addresses. Add one below.
-            </p>
+            <p className="soft">No saved addresses. Use “Add new” to enter one.</p>
           )}
           {showAddNew && (
-            <div
-              style={{
-                display: "flex",
-                flexDirection: "column",
-                gap: 10,
-                paddingTop: 4,
-              }}
-            >
-              <div style={{ display: "flex", gap: 10 }}>
+            <div className="form">
+              <div className="segmented" role="group" aria-label="Address label">
                 {["Home", "Work", "Other"].map((label) => (
-                  <button
-                    key={label}
-                    onClick={() => setNewAddr((a) => ({ ...a, label }))}
-                    style={{
-                      flex: 1,
-                      padding: "8px 0",
-                      borderRadius: 8,
-                      border: `1.5px solid ${
-                        newAddr.label === label
-                          ? "var(--primary)"
-                          : "var(--border)"
-                      }`,
-                      background:
-                        newAddr.label === label
-                          ? "rgba(232,88,26,0.1)"
-                          : "transparent",
-                      color:
-                        newAddr.label === label
-                          ? "var(--primary)"
-                          : "var(--muted-foreground)",
-                      fontSize: 13,
-                      fontWeight: 600,
-                      cursor: "pointer",
-                      fontFamily: "var(--font-body)",
-                    }}
-                  >
-                    {label}
-                  </button>
+                  <button key={label} aria-pressed={newAddr.label === label} onClick={() => setNewAddr((a) => ({ ...a, label }))}>{label}</button>
                 ))}
               </div>
-              <input
-                type="text"
-                placeholder="Street address"
-                value={newAddr.street}
-                onChange={(e) =>
-                  setNewAddr((a) => ({ ...a, street: e.target.value }))
-                }
-                style={inputStyle}
-              />
-              <input
-                type="text"
-                placeholder="City"
-                value={newAddr.city}
-                onChange={(e) =>
-                  setNewAddr((a) => ({ ...a, city: e.target.value }))
-                }
-                style={inputStyle}
-              />
-              <input
-                type="tel"
-                placeholder="Phone number"
-                value={newAddr.phone}
-                onChange={(e) =>
-                  setNewAddr((a) => ({ ...a, phone: e.target.value }))
-                }
-                style={inputStyle}
-              />
+              <label className="field">
+                Street address
+                <input type="text" value={newAddr.street} autoComplete="street-address" onChange={(e) => setNewAddr((a) => ({ ...a, street: e.target.value }))} />
+              </label>
+              <label className="field">
+                City
+                <input type="text" value={newAddr.city} autoComplete="address-level2" onChange={(e) => setNewAddr((a) => ({ ...a, city: e.target.value }))} />
+              </label>
+              <label className="field">
+                Phone number
+                <input type="tel" value={newAddr.phone} autoComplete="tel" onChange={(e) => setNewAddr((a) => ({ ...a, phone: e.target.value }))} />
+              </label>
               <button
+                className="btn"
                 onClick={async () => {
                   if (!newAddr.street || !newAddr.city || !newAddr.phone) {
                     toast("Please fill all address fields", "error")
@@ -335,106 +136,24 @@ export default function CartPage() {
                   setShowAddNew(false)
                   toast("Address added", "success")
                 }}
-                style={{
-                  background: "var(--primary)",
-                  color: "#fff",
-                  border: "none",
-                  borderRadius: 10,
-                  padding: "11px 0",
-                  fontWeight: 700,
-                  fontSize: 14,
-                  cursor: "pointer",
-                  fontFamily: "var(--font-body)",
-                }}
               >
                 Save address
               </button>
             </div>
           )}
-        </div>
-      </div>
+        </section>
 
-      {/* Order summary */}
-      <div
-        style={{
-          background: "var(--card)",
-          border: "1px solid var(--border)",
-          borderRadius: "var(--radius)",
-          padding: 20,
-        }}
-      >
-        <h2
-          style={{
-            margin: "0 0 16px",
-            fontSize: 14,
-            fontWeight: 700,
-            color: "var(--muted-foreground)",
-            letterSpacing: "0.08em",
-            textTransform: "uppercase",
-          }}
-        >
-          Order summary
-        </h2>
-        <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-          <div
-            style={{
-              display: "flex",
-              justifyContent: "space-between",
-              fontSize: 14,
-              color: "var(--muted-foreground)",
-            }}
-          >
-            <span>Subtotal</span>
-            <span>${cartTotal.toFixed(2)}</span>
-          </div>
-          <div
-            style={{
-              display: "flex",
-              justifyContent: "space-between",
-              fontSize: 14,
-              color: "var(--muted-foreground)",
-            }}
-          >
-            <span>Delivery fee</span>
-            <span>${deliveryFee.toFixed(2)}</span>
-          </div>
-          <div
-            style={{
-              display: "flex",
-              justifyContent: "space-between",
-              fontSize: 18,
-              fontWeight: 800,
-              paddingTop: 12,
-              borderTop: "1px solid var(--border)",
-              color: "var(--foreground)",
-            }}
-          >
-            <span>Total</span>
-            <span style={{ color: "var(--primary)" }}>${total.toFixed(2)}</span>
-          </div>
-        </div>
-        <button
-          onClick={handlePlaceOrder}
-          disabled={placing}
-          style={{
-            marginTop: 20,
-            width: "100%",
-            background: placing ? "var(--muted)" : "var(--primary)",
-            color: "#fff",
-            border: "none",
-            borderRadius: 12,
-            padding: "16px 0",
-            fontWeight: 700,
-            fontSize: 16,
-            cursor: placing ? "not-allowed" : "pointer",
-            fontFamily: "var(--font-body)",
-            letterSpacing: "0.04em",
-            boxShadow: placing ? "none" : "0 8px 24px rgba(232,88,26,0.35)",
-          }}
-        >
-          {placing ? "Placing order…" : `Place order · $${total.toFixed(2)}`}
-        </button>
+        <section className="ticket bill" aria-labelledby="bill">
+          <h2 id="bill">Order summary</h2>
+          {cart.map((item) => <CartItemRow key={item.meal.id} item={item} />)}
+          <p className="row"><span>Subtotal</span><span>${cartTotal.toFixed(2)}</span></p>
+          <p className="row"><span>Delivery fee</span><span>${deliveryFee.toFixed(2)}</span></p>
+          <p className="sum"><span>Total</span><strong key={total}>${total.toFixed(2)}</strong></p>
+          <button className="btn" onClick={handlePlaceOrder} disabled={placing}>
+            {placing ? "Placing order…" : `Place order, $${total.toFixed(2)}`}
+          </button>
+        </section>
       </div>
-    </div>
+    </main>
   )
 }

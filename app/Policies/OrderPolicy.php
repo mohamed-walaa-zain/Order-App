@@ -35,6 +35,23 @@ class OrderPolicy
         return $user->isCustomer();
     }
 
+    public function viewTracking(User $user, Order $order): bool
+    {
+        return $this->view($user, $order);
+    }
+
+    public function viewTrackingHistory(User $user, Order $order): bool
+    {
+        return $user->isAdmin()
+            || ($user->isRestaurantOwner() && $user->id === $order->restaurant?->user_id);
+    }
+
+    public function updateDeliveryLocation(User $user, Order $order): bool
+    {
+        return $user->isRestaurantOwner()
+            && $user->id === $order->restaurant?->user_id;
+    }
+
     public function update(User $user, Order $order, ?string $newStatus = null): bool
     {
         $currentStatus = $order->status;
