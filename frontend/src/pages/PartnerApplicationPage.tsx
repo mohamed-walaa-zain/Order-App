@@ -34,56 +34,41 @@ export default function PartnerApplicationPage() {
     }
   }
 
-  if (loading)
-    return (
-      <main className="page-enter dashboard-page">
-        <p>Loading application…</p>
-      </main>
-    )
+  if (loading) return <p className="loading-page">Loading application…</p>
 
   return (
-    <main className="page-enter dashboard-page">
-      <div className="page-heading">
-        <span className="eyebrow">Restaurant partners</span>
-        <h1>Grow your business with Order App</h1>
-        <p>
-          Restaurant accounts are reviewed before they can publish menus or
-          receive orders. This protects customers and restaurant brands.
-        </p>
-      </div>
+    <main className="page narrow">
+      <h1>Grow your business with Order App</h1>
+      <p className="lead">
+        Restaurant accounts are reviewed before they can publish menus or receive orders. This protects customers and
+        restaurant brands.
+      </p>
       {application ? (
-        <section className="panel partner-status">
-          <span className={`status-pill status-${application.status}`}>
-            {application.status}
-          </span>
-          <h2>{application.businessName}</h2>
-          <p>
-            {application.status === "pending"
-              ? "Your application is waiting for an administrator. You can keep using your customer account meanwhile."
-              : application.status === "approved"
-                ? "Approved. Sign out and back in to open your restaurant dashboard."
-                : "This application was not approved. Contact support before submitting new business details."}
-          </p>
-          {application.notes && (
-            <div className="muted-box">
-              <strong>Details</strong>
-              <p>{application.notes}</p>
-            </div>
-          )}
-        </section>
+        <div className="rail single">
+          <div className="hang">
+            <section className="ticket">
+              <div className="ticket-head">
+                <h2>{application.businessName}</h2>
+                <span className={`tag ${application.status}`}>{application.status}</span>
+              </div>
+              <p>
+                {application.status === "pending"
+                  ? "Your application is waiting for an administrator. You can keep using your customer account meanwhile."
+                  : application.status === "approved"
+                    ? "Approved. Sign out and back in to open your restaurant dashboard."
+                    : "This application was not approved. Contact support before submitting new business details."}
+              </p>
+              {application.notes && <p className="soft">{application.notes}</p>}
+            </section>
+          </div>
+        </div>
       ) : (
-        <form className="panel form-stack" onSubmit={submit}>
-          <label>
+        <form className="form sheet" onSubmit={submit}>
+          <label className="field">
             Business or restaurant name
-            <input
-              value={businessName}
-              onChange={(event) => setBusinessName(event.target.value)}
-              required
-              maxLength={255}
-              placeholder="Cairo Kitchen"
-            />
+            <input value={businessName} onChange={(event) => setBusinessName(event.target.value)} required maxLength={255} placeholder="Cairo Kitchen" />
           </label>
-          <label>
+          <label className="field">
             Tell us about your restaurant
             <textarea
               value={notes}
@@ -93,9 +78,7 @@ export default function PartnerApplicationPage() {
               placeholder="Cuisine, location, opening plan, and anything our review team should know."
             />
           </label>
-          <button className="primary-button" disabled={saving}>
-            {saving ? "Sending…" : "Submit for review"}
-          </button>
+          <button className="btn" disabled={saving}>{saving ? "Sending…" : "Submit for review"}</button>
         </form>
       )}
     </main>

@@ -16,6 +16,8 @@ class AuthController extends Controller
 {
     public function register(RegisterRequest $request)
     {
+        abort_if(config('app.demo'), 403, 'Sign-up is turned off in the demo. Use one of the demo roles.');
+
         $validated = $request->validated();
 
         $user = DB::transaction(function () use ($validated): User {

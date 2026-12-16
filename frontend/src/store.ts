@@ -7,7 +7,15 @@ import {
   createElement,
   useEffect,
 } from "react"
-import { apiGetCurrentUser, apiLogout } from "./mockData"
+import { flushSync } from "react-dom"
+import { calm } from "./bowl/fx"
+import {
+  apiEnterDemo,
+  apiGetCurrentUser,
+  apiLogout,
+  DEMO_ROLES,
+  DemoRole,
+} from "./mockData"
 import {
   User,
   CartLineItem,
@@ -177,9 +185,15 @@ export function AppProvider({ children }: { children: ReactNode }) {
   })
 
   useEffect(() => {
-    apiGetCurrentUser().then((user) =>
-      dispatch({ type: "SESSION_READY", user }),
-    )
+    // ?demo=customer|owner|admin opens the demo straight in that role (links on the CV and LinkedIn).
+    const demo = new URLSearchParams(location.search).get("demo") as DemoRole
+    if (DEMO_ROLES.includes(demo)) {
+      history.replaceState(null, "", location.pathname)
+    }
+    const session = DEMO_ROLES.includes(demo)
+      ? apiEnterDemo(demo).catch(() => null)
+      : apiGetCurrentUser()
+    session.then((user) => dispatch({ type: "SESSION_READY", user }))
   }, [])
 
   const login = useCallback(
@@ -195,8 +209,15 @@ export function AppProvider({ children }: { children: ReactNode }) {
     dispatch({ type: "LOGOUT" })
   }, [])
   const navigate = useCallback(
-    (page: Page, restaurantId?: string, orderId?: string) =>
-      dispatch({ type: "NAVIGATE", page, restaurantId, orderId }),
+    (page: Page, restaurantId?: string, orderId?: string) => {
+      const go = () => {
+        dispatch({ type: "NAVIGATE", page, restaurantId, orderId })
+        window.scrollTo(0, 0)
+      }
+      // A view transition carries a restaurant's plate from the list to its menu.
+      if (!document.startViewTransition || document.hidden || calm()) go()
+      else document.startViewTransition(() => flushSync(go))
+    },
     [],
   )
   const addToCart = useCallback(
