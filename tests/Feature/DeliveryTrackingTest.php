@@ -184,3 +184,34 @@ it('does not expose full location history to customers', function () {
 
     $this->getJson("/api/v1/orders/{$order->id}/tracking/history")->assertForbidden();
 });
+
+it('does not let a delivery device token use the rest of the owner account', function () {
+    ['owner' => $owner, 'order' => $order] = trackingOrder();
+    $token = $owner->createToken('delivery-gps', ['delivery:update'])->plainTextToken;
+
+    foreach ([
+        ['GET', '/api/v1/orders'],
+        ['GET', "/api/v1/orders/{$order->id}"],
+        ['PUT', "/api/v1/restaurants/{$order->restaurant_id}"],
+        ['DELETE', "/api/v1/restaurants/{$order->restaurant_id}"],
+        ['POST', '/api/v1/delivery-tokens'],
+        ['GET', '/api/v1/me'],
+    ] as [$method, $url]) {
+        $this->withToken($token)->json($method, $url, ['name' => 'Taken over'])->assertForbidden();
+    }
+
+    $this->withToken($token)->postJson("/api/v1/orders/{$order->id}/location", [
+        'latitude' => 31.1,
+        'longitude' => 30.1,
+    ])->assertCreated();
+});
+
+it('limits how fast one customer can place orders', function () {
+    Sanctum::actingAs(User::factory()->customer()->create(), ['*']);
+
+    foreach (range(1, 5) as $attempt) {
+        $this->postJson('/api/v1/orders', [])->assertUnprocessable();
+    }
+
+    $this->postJson('/api/v1/orders', [])->assertTooManyRequests();
+});

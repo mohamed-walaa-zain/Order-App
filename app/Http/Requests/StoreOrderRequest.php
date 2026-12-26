@@ -22,12 +22,12 @@ class StoreOrderRequest extends FormRequest
                 Rule::exists('addresses', 'id')->where('user_id', $this->user()?->id),
             ],
 
-            'items' => ['required', 'array', 'min:1'],
+            'items' => ['required', 'array', 'min:1', 'max:50'],
             'items.*.meal_id' => [
                 'required',
                 Rule::exists('meals', 'id')->where('restaurant_id', $this->input('restaurant_id')),
             ],
-            'items.*.quantity' => ['required', 'integer', 'min:1'],
+            'items.*.quantity' => ['required', 'integer', 'min:1', 'max:100'],
         ];
     }
 }
