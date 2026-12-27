@@ -39,7 +39,11 @@ Route::prefix('v1')->group(function () {
         ->only(['index', 'show'])
         ->shallow();
 
-    Route::middleware('auth:sanctum')->group(function () {
+    // The only route a restaurant's delivery device may call with its limited token.
+    Route::post('/orders/{order}/location', [OrderTrackingController::class, 'store'])
+        ->middleware(['auth:sanctum', 'throttle:delivery-location-updates']);
+
+    Route::middleware(['auth:sanctum', 'abilities:*'])->group(function () {
         Route::get('/me', [
             AuthController::class,
             'me',
@@ -58,9 +62,6 @@ Route::prefix('v1')->group(function () {
 
         Route::get('/orders/{order}/tracking/history', [OrderTrackingController::class, 'history'])
             ->middleware('throttle:order-tracking');
-
-        Route::post('/orders/{order}/location', [OrderTrackingController::class, 'store'])
-            ->middleware('throttle:delivery-location-updates');
 
         Route::post('/owner-applications', [
             OwnerApplicationController::class,
@@ -106,7 +107,8 @@ Route::prefix('v1')->group(function () {
             ->only(['store', 'update', 'destroy'])
             ->shallow();
 
-        Route::apiResource('orders', OrderController::class);
+        Route::apiResource('orders', OrderController::class)
+            ->middlewareFor('store', 'throttle:orders');
         Route::apiResource('addresses', AddressController::class);
     });
 });
